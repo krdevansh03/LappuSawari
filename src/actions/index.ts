@@ -3,7 +3,18 @@
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
 import bcrypt from 'bcryptjs';
+import nodemailer from 'nodemailer';
 import { connectToDatabase, getCollection, toObjectId, fromObjectId } from '@/lib/db';
+
+async function sendEmail(to: string, subject: string, html: string) {
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: parseInt(process.env.SMTP_PORT || '587'),
+    secure: false,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  });
+  await transporter.sendMail({ from: `"LappuSawari" <${process.env.SMTP_USER}>`, to, subject, html });
+}
 
 export async function sendOtp(data: { name: string; email: string; password: string }) {
   try {
@@ -20,6 +31,18 @@ export async function sendOtp(data: { name: string; email: string; password: str
     console.log('========================================');
     console.log(`  OTP for ${data.email}: ${otp}`);
     console.log('========================================');
+
+    await sendEmail(data.email, 'Your LappuSawari OTP',
+      `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#f9fafb;border-radius:16px">
+        <div style="font-size:24px;margin-bottom:16px">🛵 LappuSawari</div>
+        <p style="color:#374151;font-size:14px;line-height:1.6">Hi ${data.name},</p>
+        <p style="color:#374151;font-size:14px;line-height:1.6">Your OTP for signup is:</p>
+        <div style="background:#3b82f6;color:white;font-size:32px;font-weight:900;letter-spacing:8px;text-align:center;padding:20px;border-radius:12px;margin:16px 0">${otp}</div>
+        <p style="color:#6b7280;font-size:12px">This OTP expires in 5 minutes.</p>
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0">
+        <p style="color:#9ca3af;font-size:11px;text-align:center">LappuSawari — Share rides. Save money. Go together.</p>
+      </div>`
+    );
 
     return { success: true };
   } catch (e: any) {
